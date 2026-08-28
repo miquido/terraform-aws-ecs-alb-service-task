@@ -591,6 +591,25 @@ variable "circuit_breaker_rollback_enabled" {
   default     = false
 }
 
+variable "alarms_deployment_names" {
+  type        = list(string)
+  description = <<-EOT
+    CloudWatch alarm names to watch during a deployment. If non-empty, enables
+    the native `alarms` deployment failure detection block on the ECS service.
+    Unlike the deployment circuit breaker (which only watches for tasks that
+    fail to start or pass health checks), this also covers the BLUE_GREEN
+    bake time window, letting ECS auto-rollback on application-level signals
+    (e.g. a target group 5xx alarm) while both revisions are still running.
+    EOT
+  default     = []
+}
+
+variable "alarms_deployment_rollback_enabled" {
+  type        = bool
+  description = "If `true`, Amazon ECS will roll back the service if one of `alarms_deployment_names` enters ALARM state during a deployment. Only used when `alarms_deployment_names` is non-empty."
+  default     = true
+}
+
 variable "ephemeral_storage_size" {
   type        = number
   description = "The number of GBs to provision for ephemeral storage on Fargate tasks. Must be greater than or equal to 21 and less than or equal to 200"
