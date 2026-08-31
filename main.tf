@@ -433,6 +433,22 @@ resource "aws_ecs_service" "ignore_changes_task_definition" {
           hook_details     = try(lifecycle_hook.value.hook_details, null)
         }
       }
+
+      dynamic "canary_configuration" {
+        for_each = try(deployment_configuration.value.canary_configuration, null) == null ? [] : [deployment_configuration.value.canary_configuration]
+        content {
+          canary_percent              = canary_configuration.value.canary_percent
+          canary_bake_time_in_minutes = try(canary_configuration.value.canary_bake_time_in_minutes, null)
+        }
+      }
+
+      dynamic "linear_configuration" {
+        for_each = try(deployment_configuration.value.linear_configuration, null) == null ? [] : [deployment_configuration.value.linear_configuration]
+        content {
+          step_percent              = linear_configuration.value.step_percent
+          step_bake_time_in_minutes = try(linear_configuration.value.step_bake_time_in_minutes, null)
+        }
+      }
     }
   }
 
@@ -634,6 +650,22 @@ resource "aws_ecs_service" "ignore_changes_task_definition_and_desired_count" {
           role_arn         = lifecycle_hook.value.role_arn
           lifecycle_stages = lifecycle_hook.value.lifecycle_stages
           hook_details     = try(lifecycle_hook.value.hook_details, null)
+        }
+      }
+
+      dynamic "canary_configuration" {
+        for_each = try(deployment_configuration.value.canary_configuration, null) == null ? [] : [deployment_configuration.value.canary_configuration]
+        content {
+          canary_percent              = canary_configuration.value.canary_percent
+          canary_bake_time_in_minutes = try(canary_configuration.value.canary_bake_time_in_minutes, null)
+        }
+      }
+
+      dynamic "linear_configuration" {
+        for_each = try(deployment_configuration.value.linear_configuration, null) == null ? [] : [deployment_configuration.value.linear_configuration]
+        content {
+          step_percent              = linear_configuration.value.step_percent
+          step_bake_time_in_minutes = try(linear_configuration.value.step_bake_time_in_minutes, null)
         }
       }
     }
@@ -839,6 +871,22 @@ resource "aws_ecs_service" "ignore_changes_desired_count" {
           hook_details     = try(lifecycle_hook.value.hook_details, null)
         }
       }
+
+      dynamic "canary_configuration" {
+        for_each = try(deployment_configuration.value.canary_configuration, null) == null ? [] : [deployment_configuration.value.canary_configuration]
+        content {
+          canary_percent              = canary_configuration.value.canary_percent
+          canary_bake_time_in_minutes = try(canary_configuration.value.canary_bake_time_in_minutes, null)
+        }
+      }
+
+      dynamic "linear_configuration" {
+        for_each = try(deployment_configuration.value.linear_configuration, null) == null ? [] : [deployment_configuration.value.linear_configuration]
+        content {
+          step_percent              = linear_configuration.value.step_percent
+          step_bake_time_in_minutes = try(linear_configuration.value.step_bake_time_in_minutes, null)
+        }
+      }
     }
   }
 
@@ -1040,6 +1088,22 @@ resource "aws_ecs_service" "default" {
           role_arn         = lifecycle_hook.value.role_arn
           lifecycle_stages = lifecycle_hook.value.lifecycle_stages
           hook_details     = try(lifecycle_hook.value.hook_details, null)
+        }
+      }
+
+      dynamic "canary_configuration" {
+        for_each = try(deployment_configuration.value.canary_configuration, null) == null ? [] : [deployment_configuration.value.canary_configuration]
+        content {
+          canary_percent              = canary_configuration.value.canary_percent
+          canary_bake_time_in_minutes = try(canary_configuration.value.canary_bake_time_in_minutes, null)
+        }
+      }
+
+      dynamic "linear_configuration" {
+        for_each = try(deployment_configuration.value.linear_configuration, null) == null ? [] : [deployment_configuration.value.linear_configuration]
+        content {
+          step_percent              = linear_configuration.value.step_percent
+          step_bake_time_in_minutes = try(linear_configuration.value.step_bake_time_in_minutes, null)
         }
       }
     }
