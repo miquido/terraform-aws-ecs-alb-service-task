@@ -433,6 +433,22 @@ resource "aws_ecs_service" "ignore_changes_task_definition" {
           hook_details     = try(lifecycle_hook.value.hook_details, null)
         }
       }
+
+      dynamic "canary_configuration" {
+        for_each = try(deployment_configuration.value.canary_configuration, null) == null ? [] : [deployment_configuration.value.canary_configuration]
+        content {
+          canary_percent              = canary_configuration.value.canary_percent
+          canary_bake_time_in_minutes = try(canary_configuration.value.canary_bake_time_in_minutes, null)
+        }
+      }
+
+      dynamic "linear_configuration" {
+        for_each = try(deployment_configuration.value.linear_configuration, null) == null ? [] : [deployment_configuration.value.linear_configuration]
+        content {
+          step_percent              = linear_configuration.value.step_percent
+          step_bake_time_in_minutes = try(linear_configuration.value.step_bake_time_in_minutes, null)
+        }
+      }
     }
   }
 
@@ -580,6 +596,15 @@ resource "aws_ecs_service" "ignore_changes_task_definition" {
     content {
       enable   = var.circuit_breaker_deployment_enabled
       rollback = var.circuit_breaker_rollback_enabled
+    }
+  }
+
+  dynamic "alarms" {
+    for_each = length(var.alarms_deployment_names) > 0 ? ["true"] : []
+    content {
+      alarm_names = var.alarms_deployment_names
+      enable      = true
+      rollback    = var.alarms_deployment_rollback_enabled
     }
   }
 
@@ -627,6 +652,22 @@ resource "aws_ecs_service" "ignore_changes_task_definition_and_desired_count" {
           hook_details     = try(lifecycle_hook.value.hook_details, null)
         }
       }
+
+      dynamic "canary_configuration" {
+        for_each = try(deployment_configuration.value.canary_configuration, null) == null ? [] : [deployment_configuration.value.canary_configuration]
+        content {
+          canary_percent              = canary_configuration.value.canary_percent
+          canary_bake_time_in_minutes = try(canary_configuration.value.canary_bake_time_in_minutes, null)
+        }
+      }
+
+      dynamic "linear_configuration" {
+        for_each = try(deployment_configuration.value.linear_configuration, null) == null ? [] : [deployment_configuration.value.linear_configuration]
+        content {
+          step_percent              = linear_configuration.value.step_percent
+          step_bake_time_in_minutes = try(linear_configuration.value.step_bake_time_in_minutes, null)
+        }
+      }
     }
   }
 
@@ -774,6 +815,15 @@ resource "aws_ecs_service" "ignore_changes_task_definition_and_desired_count" {
     content {
       enable   = var.circuit_breaker_deployment_enabled
       rollback = var.circuit_breaker_rollback_enabled
+    }
+  }
+
+  dynamic "alarms" {
+    for_each = length(var.alarms_deployment_names) > 0 ? ["true"] : []
+    content {
+      alarm_names = var.alarms_deployment_names
+      enable      = true
+      rollback    = var.alarms_deployment_rollback_enabled
     }
   }
 
@@ -821,6 +871,22 @@ resource "aws_ecs_service" "ignore_changes_desired_count" {
           hook_details     = try(lifecycle_hook.value.hook_details, null)
         }
       }
+
+      dynamic "canary_configuration" {
+        for_each = try(deployment_configuration.value.canary_configuration, null) == null ? [] : [deployment_configuration.value.canary_configuration]
+        content {
+          canary_percent              = canary_configuration.value.canary_percent
+          canary_bake_time_in_minutes = try(canary_configuration.value.canary_bake_time_in_minutes, null)
+        }
+      }
+
+      dynamic "linear_configuration" {
+        for_each = try(deployment_configuration.value.linear_configuration, null) == null ? [] : [deployment_configuration.value.linear_configuration]
+        content {
+          step_percent              = linear_configuration.value.step_percent
+          step_bake_time_in_minutes = try(linear_configuration.value.step_bake_time_in_minutes, null)
+        }
+      }
     }
   }
 
@@ -968,6 +1034,15 @@ resource "aws_ecs_service" "ignore_changes_desired_count" {
     content {
       enable   = var.circuit_breaker_deployment_enabled
       rollback = var.circuit_breaker_rollback_enabled
+    }
+  }
+
+  dynamic "alarms" {
+    for_each = length(var.alarms_deployment_names) > 0 ? ["true"] : []
+    content {
+      alarm_names = var.alarms_deployment_names
+      enable      = true
+      rollback    = var.alarms_deployment_rollback_enabled
     }
   }
 
@@ -1015,6 +1090,22 @@ resource "aws_ecs_service" "default" {
           hook_details     = try(lifecycle_hook.value.hook_details, null)
         }
       }
+
+      dynamic "canary_configuration" {
+        for_each = try(deployment_configuration.value.canary_configuration, null) == null ? [] : [deployment_configuration.value.canary_configuration]
+        content {
+          canary_percent              = canary_configuration.value.canary_percent
+          canary_bake_time_in_minutes = try(canary_configuration.value.canary_bake_time_in_minutes, null)
+        }
+      }
+
+      dynamic "linear_configuration" {
+        for_each = try(deployment_configuration.value.linear_configuration, null) == null ? [] : [deployment_configuration.value.linear_configuration]
+        content {
+          step_percent              = linear_configuration.value.step_percent
+          step_bake_time_in_minutes = try(linear_configuration.value.step_bake_time_in_minutes, null)
+        }
+      }
     }
   }
 
@@ -1162,6 +1253,15 @@ resource "aws_ecs_service" "default" {
     content {
       enable   = var.circuit_breaker_deployment_enabled
       rollback = var.circuit_breaker_rollback_enabled
+    }
+  }
+
+  dynamic "alarms" {
+    for_each = length(var.alarms_deployment_names) > 0 ? ["true"] : []
+    content {
+      alarm_names = var.alarms_deployment_names
+      enable      = true
+      rollback    = var.alarms_deployment_rollback_enabled
     }
   }
 

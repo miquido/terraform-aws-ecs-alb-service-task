@@ -147,7 +147,7 @@ module "ecs_alb_service_task" {
 }
 ```
 
-### Native ECS blue/green deployments
+### Native ECS blue/green, linear and canary deployments
 
 This module supports [Amazon ECS built-in blue/green deployments](https://aws.amazon.com/about-aws/whats-new/2025/07/amazon-ecs-built-in-blue-green-deployments/)
 (requires AWS provider `>= 6.4`). Set `deployment_configuration.strategy = "BLUE_GREEN"` and supply
@@ -182,8 +182,31 @@ module "ecs_alb_service_task" {
 `forward` action referencing BOTH the primary and alternate target groups (ECS shifts the weights during a
 deployment — start the alternate at weight `0`), and `role_arn` must be an IAM role that ECS can assume
 with the AWS-managed `AmazonECSInfrastructureRolePolicyForLoadBalancers` policy. See
-[examples/blue-green](examples/blue-green) for a full, working setup. Only the `ROLLING` and `BLUE_GREEN`
-strategies are currently supported.
+[examples/blue-green](examples/blue-green) for a full, working setup.
+
+`LINEAR` and `CANARY` strategies use the same `advanced_configuration`/`production_listener_rule`
+prerequisites as `BLUE_GREEN`, but shift traffic gradually instead of all at once (requires AWS provider
+`>= 6.21`):
+
+```hcl
+  # Shift 25% of traffic every 5 minutes until everything is on the new revision.
+  deployment_configuration = {
+    strategy = "LINEAR"
+    linear_configuration = {
+      step_percent               = 25
+      step_bake_time_in_minutes  = 5
+    }
+  }
+
+  # Route 10% of traffic to the new revision, bake for 5 minutes, then cut over the rest.
+  deployment_configuration = {
+    strategy = "CANARY"
+    canary_configuration = {
+      canary_percent               = 10
+      canary_bake_time_in_minutes  = 5
+    }
+  }
+```
 
 The `container_image` in the `container_definition` module is the Docker image used to start a container.
 
@@ -310,7 +333,7 @@ For more info, see [Container Definition](https://docs.aws.amazon.com/AmazonECS/
 | <a name="input_container_port"></a> [container\_port](#input\_container\_port) | The port on the container to allow traffic from the ALB security group | `number` | `80` | no |
 | <a name="input_context"></a> [context](#input\_context) | Single object for setting entire context at once.<br/>See description of individual variables for details.<br/>Leave string and numeric variables as `null` to use default value.<br/>Individual variable settings (non-null) override settings in context object,<br/>except for attributes, tags, and additional\_tag\_map, which are merged. | `any` | <pre>{<br/>  "additional_tag_map": {},<br/>  "attributes": [],<br/>  "delimiter": null,<br/>  "descriptor_formats": {},<br/>  "enabled": true,<br/>  "environment": null,<br/>  "id_length_limit": null,<br/>  "label_key_case": null,<br/>  "label_order": [],<br/>  "label_value_case": null,<br/>  "labels_as_tags": [<br/>    "unset"<br/>  ],<br/>  "name": null,<br/>  "namespace": null,<br/>  "regex_replace_chars": null,<br/>  "stage": null,<br/>  "tags": {},<br/>  "tenant": null<br/>}</pre> | no |
 | <a name="input_delimiter"></a> [delimiter](#input\_delimiter) | Delimiter to be used between ID elements.<br/>Defaults to `-` (hyphen). Set to `""` to use no delimiter at all. | `string` | `null` | no |
-| <a name="input_deployment_configuration"></a> [deployment\_configuration](#input\_deployment\_configuration) | ECS deployment configuration. Supports native ECS blue/green deployments<br/>(`strategy = "BLUE_GREEN"`) with optional lifecycle hooks. Leave `null` (the default)<br/>for the standard `ROLLING` strategy. When `strategy = "BLUE_GREEN"`, every entry in<br/>`ecs_load_balancers` must set `advanced_configuration`, and the referenced production<br/>listener rule must already forward to BOTH the primary and alternate target groups.<br/>Only `ROLLING` and `BLUE_GREEN` are supported by this module today (the provider's<br/>`LINEAR`/`CANARY` strategies need extra configuration blocks not yet exposed here).<br/>See [ecs\_service#deployment\_configuration](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/ecs_service#deployment_configuration). | <pre>object({<br/>    strategy             = optional(string)<br/>    bake_time_in_minutes = optional(number)<br/>    lifecycle_hook = optional(list(object({<br/>      hook_target_arn  = string<br/>      role_arn         = string<br/>      lifecycle_stages = list(string)<br/>      hook_details     = optional(string)<br/>    })), [])<br/>  })</pre> | `null` | no |
+| <a name="input_deployment_configuration"></a> [deployment\_configuration](#input\_deployment\_configuration) | ECS deployment configuration. Supports native ECS blue/green, linear and canary<br/>deployments (`strategy = "BLUE_GREEN"`, `"LINEAR"` or `"CANARY"`) with optional<br/>lifecycle hooks. Leave `null` (the default) for the standard `ROLLING` strategy.<br/>`strategy = "LINEAR"` requires `linear_configuration`; `strategy = "CANARY"` requires<br/>`canary_configuration`. For all three non-ROLLING strategies, every entry in<br/>`ecs_load_balancers` must set `advanced_configuration`, and the referenced production<br/>listener rule must already forward to BOTH the primary and alternate target groups.<br/>See [ecs\_service#deployment\_configuration](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/ecs_service#deployment_configuration). | <pre>object({<br/>    strategy             = optional(string)<br/>    bake_time_in_minutes = optional(number)<br/>    lifecycle_hook = optional(list(object({<br/>      hook_target_arn  = string<br/>      role_arn         = string<br/>      lifecycle_stages = list(string)<br/>      hook_details     = optional(string)<br/>    })), [])<br/>    canary_configuration = optional(object({<br/>      canary_percent               = number<br/>      canary_bake_time_in_minutes  = optional(number)<br/>    }))<br/>    linear_configuration = optional(object({<br/>      step_percent               = number<br/>      step_bake_time_in_minutes  = optional(number)<br/>    }))<br/>  })</pre> | `null` | no |
 | <a name="input_deployment_controller_type"></a> [deployment\_controller\_type](#input\_deployment\_controller\_type) | Type of deployment controller. Valid values are `CODE_DEPLOY` and `ECS` | `string` | `"ECS"` | no |
 | <a name="input_deployment_maximum_percent"></a> [deployment\_maximum\_percent](#input\_deployment\_maximum\_percent) | The upper limit of the number of tasks (as a percentage of `desired_count`) that can be running in a service during a deployment | `number` | `200` | no |
 | <a name="input_deployment_minimum_healthy_percent"></a> [deployment\_minimum\_healthy\_percent](#input\_deployment\_minimum\_healthy\_percent) | The lower limit (as a percentage of `desired_count`) of the number of tasks that must remain running and healthy in a service during a deployment | `number` | `100` | no |

@@ -494,22 +494,30 @@ variable "deployment_configuration" {
       lifecycle_stages = list(string)
       hook_details     = optional(string)
     })), [])
+    canary_configuration = optional(object({
+      canary_percent              = number
+      canary_bake_time_in_minutes = optional(number)
+    }))
+    linear_configuration = optional(object({
+      step_percent              = number
+      step_bake_time_in_minutes = optional(number)
+    }))
   })
   description = <<-EOT
-    ECS deployment configuration. Supports native ECS blue/green deployments
-    (`strategy = "BLUE_GREEN"`) with optional lifecycle hooks. Leave `null` (the default)
-    for the standard `ROLLING` strategy. When `strategy = "BLUE_GREEN"`, every entry in
+    ECS deployment configuration. Supports native ECS blue/green, linear and canary
+    deployments (`strategy = "BLUE_GREEN"`, `"LINEAR"` or `"CANARY"`) with optional
+    lifecycle hooks. Leave `null` (the default) for the standard `ROLLING` strategy.
+    `strategy = "LINEAR"` requires `linear_configuration`; `strategy = "CANARY"` requires
+    `canary_configuration`. For all three non-ROLLING strategies, every entry in
     `ecs_load_balancers` must set `advanced_configuration`, and the referenced production
     listener rule must already forward to BOTH the primary and alternate target groups.
-    Only `ROLLING` and `BLUE_GREEN` are supported by this module today (the provider's
-    `LINEAR`/`CANARY` strategies need extra configuration blocks not yet exposed here).
     See [ecs_service#deployment_configuration](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/ecs_service#deployment_configuration).
     EOT
   default     = null
 
   validation {
-    condition     = var.deployment_configuration == null ? true : contains(["ROLLING", "BLUE_GREEN"], coalesce(try(var.deployment_configuration.strategy, null), "ROLLING"))
-    error_message = "The deployment_configuration.strategy value must be `ROLLING` or `BLUE_GREEN` (`LINEAR` and `CANARY` are not yet supported by this module)."
+    condition     = var.deployment_configuration == null ? true : contains(["ROLLING", "BLUE_GREEN", "LINEAR", "CANARY"], coalesce(try(var.deployment_configuration.strategy, null), "ROLLING"))
+    error_message = "The deployment_configuration.strategy value must be one of `ROLLING`, `BLUE_GREEN`, `LINEAR` or `CANARY`."
   }
 
   validation {
@@ -517,17 +525,47 @@ variable "deployment_configuration" {
     error_message = "The deployment_configuration.bake_time_in_minutes value must be inclusively between 0 and 1440."
   }
 
-  # `advanced_configuration` is required by the provider for BLUE_GREEN, so require at least one
-  # load balancer and that every entry sets it (an empty list must not vacuously pass).
+  # `advanced_configuration` is required by the provider for BLUE_GREEN/LINEAR/CANARY, so require
+  # at least one load balancer and that every entry sets it (an empty list must not vacuously pass).
   validation {
-    condition     = try(var.deployment_configuration.strategy, null) != "BLUE_GREEN" || (length(var.ecs_load_balancers) > 0 && alltrue([for lb in var.ecs_load_balancers : lb.advanced_configuration != null]))
-    error_message = "When deployment_configuration.strategy is `BLUE_GREEN`, ecs_load_balancers must contain at least one entry and every entry must set advanced_configuration."
+    condition     = !contains(["BLUE_GREEN", "LINEAR", "CANARY"], try(var.deployment_configuration.strategy, "ROLLING")) || (length(var.ecs_load_balancers) > 0 && alltrue([for lb in var.ecs_load_balancers : lb.advanced_configuration != null]))
+    error_message = "When deployment_configuration.strategy is `BLUE_GREEN`, `LINEAR` or `CANARY`, ecs_load_balancers must contain at least one entry and every entry must set advanced_configuration."
   }
 
-  # Native blue/green only applies to the ECS deployment controller, not CODE_DEPLOY/EXTERNAL.
+  # Native blue/green/linear/canary only applies to the ECS deployment controller, not CODE_DEPLOY/EXTERNAL.
   validation {
-    condition     = try(var.deployment_configuration.strategy, null) != "BLUE_GREEN" || var.deployment_controller_type == "ECS"
-    error_message = "deployment_configuration.strategy `BLUE_GREEN` requires deployment_controller_type = `ECS`."
+    condition     = !contains(["BLUE_GREEN", "LINEAR", "CANARY"], try(var.deployment_configuration.strategy, "ROLLING")) || var.deployment_controller_type == "ECS"
+    error_message = "deployment_configuration.strategy `BLUE_GREEN`, `LINEAR` and `CANARY` require deployment_controller_type = `ECS`."
+  }
+
+  validation {
+    condition     = try(var.deployment_configuration.strategy, null) != "CANARY" || try(var.deployment_configuration.canary_configuration, null) != null
+    error_message = "deployment_configuration.strategy `CANARY` requires canary_configuration to be set."
+  }
+
+  validation {
+    condition     = try(var.deployment_configuration.canary_configuration.canary_percent, null) == null ? true : (var.deployment_configuration.canary_configuration.canary_percent >= 0.1 && var.deployment_configuration.canary_configuration.canary_percent <= 100)
+    error_message = "deployment_configuration.canary_configuration.canary_percent must be inclusively between 0.1 and 100.0."
+  }
+
+  validation {
+    condition     = try(var.deployment_configuration.canary_configuration.canary_bake_time_in_minutes, null) == null ? true : (var.deployment_configuration.canary_configuration.canary_bake_time_in_minutes >= 0 && var.deployment_configuration.canary_configuration.canary_bake_time_in_minutes <= 1440)
+    error_message = "deployment_configuration.canary_configuration.canary_bake_time_in_minutes must be inclusively between 0 and 1440."
+  }
+
+  validation {
+    condition     = try(var.deployment_configuration.strategy, null) != "LINEAR" || try(var.deployment_configuration.linear_configuration, null) != null
+    error_message = "deployment_configuration.strategy `LINEAR` requires linear_configuration to be set."
+  }
+
+  validation {
+    condition     = try(var.deployment_configuration.linear_configuration.step_percent, null) == null ? true : (var.deployment_configuration.linear_configuration.step_percent >= 3 && var.deployment_configuration.linear_configuration.step_percent <= 100)
+    error_message = "deployment_configuration.linear_configuration.step_percent must be inclusively between 3.0 and 100.0."
+  }
+
+  validation {
+    condition     = try(var.deployment_configuration.linear_configuration.step_bake_time_in_minutes, null) == null ? true : (var.deployment_configuration.linear_configuration.step_bake_time_in_minutes >= 0 && var.deployment_configuration.linear_configuration.step_bake_time_in_minutes <= 1440)
+    error_message = "deployment_configuration.linear_configuration.step_bake_time_in_minutes must be inclusively between 0 and 1440."
   }
 }
 
@@ -589,6 +627,25 @@ variable "circuit_breaker_rollback_enabled" {
   type        = bool
   description = "If `true`, Amazon ECS will roll back the service if a service deployment fails. If using `CODE_DEPLOY` for `deployment_controller_type`, this value will be ignored"
   default     = false
+}
+
+variable "alarms_deployment_names" {
+  type        = list(string)
+  description = <<-EOT
+    CloudWatch alarm names to watch during a deployment. If non-empty, enables
+    the native `alarms` deployment failure detection block on the ECS service.
+    Unlike the deployment circuit breaker (which only watches for tasks that
+    fail to start or pass health checks), this also covers the BLUE_GREEN
+    bake time window, letting ECS auto-rollback on application-level signals
+    (e.g. a target group 5xx alarm) while both revisions are still running.
+    EOT
+  default     = []
+}
+
+variable "alarms_deployment_rollback_enabled" {
+  type        = bool
+  description = "If `true`, Amazon ECS will roll back the service if one of `alarms_deployment_names` enters ALARM state during a deployment. Only used when `alarms_deployment_names` is non-empty."
+  default     = true
 }
 
 variable "ephemeral_storage_size" {
